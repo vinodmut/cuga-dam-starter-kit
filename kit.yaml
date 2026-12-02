@@ -14,12 +14,29 @@ image:
   ref: docker.io/vinodmut/cuga-dam@sha256:79c388a9a01fb4693827fda8ba6c1d85eeeddf7f4ac2d9c813a461dd405c3da6
   providers: [curve-bender]
 
-# The image sends MODEL_NAME to the provider's OPENAI_BASE_URL. Its built-in
-# default (azure/gpt-5.6-sol) exists only on IBM LiteLLM, so name a model
-# CurveBender serves: its connection's own default.
+# The image sets its own MODEL_NAME (azure/gpt-5.6-sol, an IBM LiteLLM model),
+# and the image's value wins over the kit's env. CUGA reads each role's `model`
+# setting before MODEL_NAME, so set it per role to a model CurveBender serves:
+# its connection's own default.
 env:
-  - name: MODEL_NAME
+  - name: DYNACONF_AGENT__PLANNER__MODEL__MODEL
     value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
+  - name: DYNACONF_AGENT__CHAT__MODEL__MODEL
+    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
+  - name: DYNACONF_AGENT__FINAL_ANSWER__MODEL__MODEL
+    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
+  - name: DYNACONF_AGENT__CODE__MODEL__MODEL
+    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
+  - name: DYNACONF_AGENT__QA__MODEL__MODEL
+    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
+  - name: DYNACONF_AGENT__ACTION__MODEL__MODEL
+    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
+
+# The image sends a dummy OPENAI_API_KEY that names no connection, so let the
+# gateway attach the CurveBender credential to every request to its host. The
+# agent still never sees the credential, but anything running in it can make
+# CurveBender calls on the owner's account.
+requireConnectionAddress: false
 
 seed:
   self: true
