@@ -7,7 +7,7 @@ The kit pins `docker.io/vinodmut/cuga-dam@sha256:79c388a9a01fb4693827fda8ba6c1d8
 ## Create a linked-kit agent
 
 1. Open [the linked kit in DAM](https://dam.res.ibm.com/starter-kits/link/vinodmut/cuga-dam-starter-kit), or paste `https://github.com/vinodmut/cuga-dam-starter-kit` into **Starter kits**. Review the pinned image, open network preset, and disabled schedule.
-2. Name the agent and select an IBM LiteLLM model-provider connection. GitHub access is optional; grant a GitHub or GitHub Enterprise connection if the agent needs that service. A Slack channel binding is optional and can be added later.
+2. Name the agent and select a CurveBender model-provider connection. The kit sets `MODEL_NAME` to `rits/deepseek-ai/DeepSeek-V4.1-Flash-1017`, a CurveBender model; the image's built-in default works only on IBM LiteLLM. GitHub access is optional; grant a GitHub or GitHub Enterprise connection if the agent needs that service. A Slack channel binding is optional and can be added later.
 3. Create the agent. DAM seeds this repository into its persistent work directory and opens an onboarding ACP session guided by [ONBOARDING.md](ONBOARDING.md).
 4. In the web chat, send a simple text request. Refresh the page and reopen the session to check persistence.
 

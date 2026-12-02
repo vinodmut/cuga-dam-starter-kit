@@ -12,7 +12,14 @@ docsUrl: https://github.com/vinodmut/cuga-dam-starter-kit/blob/main/README.md
 
 image:
   ref: docker.io/vinodmut/cuga-dam@sha256:79c388a9a01fb4693827fda8ba6c1d85eeeddf7f4ac2d9c813a461dd405c3da6
-  providers: [ibm-litellm]
+  providers: [curve-bender]
+
+# The image sends MODEL_NAME to the provider's OPENAI_BASE_URL. Its built-in
+# default (azure/gpt-5.6-sol) exists only on IBM LiteLLM, so name a model
+# CurveBender serves: its connection's own default.
+env:
+  - name: MODEL_NAME
+    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
 
 seed:
   self: true
