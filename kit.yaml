@@ -31,6 +31,21 @@ env:
     value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
   - name: DYNACONF_AGENT__ACTION__MODEL__MODEL
     value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
+  # CUGA posts to <OPENAI_BASE_URL>/chat/completions, and the CurveBender
+  # connection's OPENAI_BASE_URL has no /v1, but its gateway attaches the
+  # credential only on /v1 paths. Each role's base_url wins over the env.
+  - name: DYNACONF_AGENT__PLANNER__MODEL__BASE_URL
+    value: https://litellm.cb.ete.res.ibm.com/v1
+  - name: DYNACONF_AGENT__CHAT__MODEL__BASE_URL
+    value: https://litellm.cb.ete.res.ibm.com/v1
+  - name: DYNACONF_AGENT__FINAL_ANSWER__MODEL__BASE_URL
+    value: https://litellm.cb.ete.res.ibm.com/v1
+  - name: DYNACONF_AGENT__CODE__MODEL__BASE_URL
+    value: https://litellm.cb.ete.res.ibm.com/v1
+  - name: DYNACONF_AGENT__QA__MODEL__BASE_URL
+    value: https://litellm.cb.ete.res.ibm.com/v1
+  - name: DYNACONF_AGENT__ACTION__MODEL__BASE_URL
+    value: https://litellm.cb.ete.res.ibm.com/v1
 
 # The image sends a dummy OPENAI_API_KEY that names no connection, so let the
 # gateway attach the CurveBender credential to every request to its host. The
