@@ -14,27 +14,56 @@ def kit_dir(env: dict[str, str] | None = None) -> Path:
     return Path(env.get("CUGA_DAM_KIT_DIR") or Path.home() / "work")
 
 
+def checkout_commit(directory: Path) -> str | None:
+    """The commit a git checkout is at, read from .git without running git."""
+    git = directory / ".git"
+    try:
+        head = (git / "HEAD").read_text(encoding="utf-8").strip()
+        if not head.startswith("ref: "):
+            return head or None
+        ref = head.removeprefix("ref: ")
+        loose = git / ref
+        if loose.is_file():
+            return loose.read_text(encoding="utf-8").strip() or None
+        for line in (git / "packed-refs").read_text(encoding="utf-8").splitlines():
+            sha, _, name = line.partition(" ")
+            if name == ref:
+                return sha
+    except OSError:
+        return None
+    return None
+
+
 def with_onboarding(message: str, env: dict[str, str] | None = None) -> str:
     """Attach the kit's ONBOARDING.md to a message that asks for it.
 
     DAM's first-session briefing ends with "follow ONBOARDING.md" in the kit's
+    checkout, and tells the agent to stop if the work directory holds no
     checkout. CUGA's file tools see only its conversation's own workspace, so
-    without this it would reach for the shell, which needs an approval, and a
-    denied approval ends CUGA's turn. The model CUGA runs on is attached too,
-    since CUGA cannot see it otherwise.
+    without this it either reaches for the shell (which needs an approval, and
+    a denied approval ends CUGA's turn) or decides the checkout is missing.
+    The attachment says where the checkout is and at which commit, and which
+    model CUGA runs on, since CUGA cannot see either otherwise.
     """
     if ONBOARDING not in message or _ATTACHED in message:
         return message
     env = os.environ if env is None else env
-    path = kit_dir(env) / ONBOARDING
+    directory = kit_dir(env)
+    path = directory / ONBOARDING
     try:
         text = path.read_text(encoding="utf-8")
     except OSError:
         return message
+    commit = checkout_commit(directory)
+    where = f"at commit {commit}" if commit else "(its commit could not be read)"
     model = env.get("MODEL_NAME") or "unknown"
     return (
-        f"{message}\n\n---\n{_ATTACHED} ({path}), because your file tools cannot read the kit's "
-        f"checkout. You run on the model {model}.\n\n{text}"
+        f"{message}\n\n---\n"
+        f"The kit's checkout is present in your work directory {directory}, {where}. Your file tools "
+        "show only this conversation's own workspace (/workspace), not that directory, so do not "
+        "look for the checkout there: an empty /workspace does not mean the seed failed. "
+        f"You run on the model {model}.\n\n"
+        f"{_ATTACHED} from {path}:\n\n{text}"
     )
 
 

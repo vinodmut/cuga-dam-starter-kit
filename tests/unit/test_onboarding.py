@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from cuga_dam.instructions import with_onboarding
+from cuga_dam.instructions import checkout_commit, with_onboarding
 
 pytestmark = pytest.mark.unit
 
@@ -19,12 +19,32 @@ def _kit(tmp_path: Path) -> dict[str, str]:
     return {"CUGA_DAM_KIT_DIR": str(tmp_path), "MODEL_NAME": "cb/test-model"}
 
 
-def test_briefing_gets_the_file_and_the_model(tmp_path: Path) -> None:
-    message = with_onboarding(BRIEFING, _kit(tmp_path))
+SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
+def test_briefing_gets_the_file_the_checkout_commit_and_the_model(tmp_path: Path) -> None:
+    env = _kit(tmp_path)
+    (tmp_path / ".git" / "refs" / "heads").mkdir(parents=True)
+    (tmp_path / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (tmp_path / ".git" / "refs" / "heads" / "main").write_text(SHA + "\n", encoding="utf-8")
+    message = with_onboarding(BRIEFING, env)
     assert message.startswith(BRIEFING)
     assert "1. Say hello." in message
     assert "You run on the model cb/test-model." in message
+    assert f"present in your work directory {tmp_path}, at commit {SHA}" in message
+    assert "an empty /workspace does not mean the seed failed" in message
     assert str(tmp_path / "ONBOARDING.md") in message
+
+
+def test_checkout_commit_reads_detached_packed_and_missing_heads(tmp_path: Path) -> None:
+    git = tmp_path / ".git"
+    assert checkout_commit(tmp_path) is None
+    git.mkdir()
+    (git / "HEAD").write_text(SHA + "\n", encoding="utf-8")
+    assert checkout_commit(tmp_path) == SHA
+    (git / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (git / "packed-refs").write_text(f"# pack-refs\n{SHA} refs/heads/main\n", encoding="utf-8")
+    assert checkout_commit(tmp_path) == SHA
 
 
 def test_attachment_is_added_once(tmp_path: Path) -> None:
