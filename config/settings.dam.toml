@@ -1,0 +1,43 @@
+# CUGA model settings for DAM: CUGA's settings.openai.toml, plus the headers DAM's
+# model router reads. The launcher (cuga-dam-acp) sets OPENAI_BASE_URL to the
+# router and MODEL_NAME to the session's model. Do not add `model` or `base_url`
+# here: they would override the session's model and the router.
+#
+# X-Platform-Harness books each call to the Pi harness this kit runs under, and
+# x-platform-session books it to the DAM session (a "$" value names an env var).
+
+[agent.planner.model]
+platform = "openai"
+temperature = 0.1
+max_tokens = 16000
+default_headers = { "X-Platform-Harness" = "pi", "x-platform-session" = "$CUGA_DAM_SESSION_ID" }
+
+[agent.chat.model]
+platform = "openai"
+temperature = 0.1
+max_tokens = 16000
+default_headers = { "X-Platform-Harness" = "pi", "x-platform-session" = "$CUGA_DAM_SESSION_ID" }
+
+[agent.final_answer.model]
+platform = "openai"
+temperature = 0.1
+max_tokens = 16000
+default_headers = { "X-Platform-Harness" = "pi", "x-platform-session" = "$CUGA_DAM_SESSION_ID" }
+
+[agent.code.model]
+platform = "openai"
+temperature = 0.1
+max_tokens = 16000
+default_headers = { "X-Platform-Harness" = "pi", "x-platform-session" = "$CUGA_DAM_SESSION_ID" }
+
+[agent.qa.model]
+platform = "openai"
+temperature = 0.1
+max_tokens = 16000
+default_headers = { "X-Platform-Harness" = "pi", "x-platform-session" = "$CUGA_DAM_SESSION_ID" }
+
+[agent.action.model]
+platform = "openai"
+temperature = 0.1
+max_tokens = 400
+default_headers = { "X-Platform-Harness" = "pi", "x-platform-session" = "$CUGA_DAM_SESSION_ID" }

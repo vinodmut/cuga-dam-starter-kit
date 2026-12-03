@@ -1,0 +1,5 @@
+#!/bin/sh
+# The Pi extension's relay to CUGA (serve), plus check and sessions.
+ROOT="${CUGA_DAM_ROOT:-$HOME/.local/share/cuga-dam}"
+export PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}"
+exec "$ROOT/venv/bin/python" -m cuga_dam.relay "$@"

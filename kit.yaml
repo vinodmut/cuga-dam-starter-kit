@@ -3,64 +3,35 @@ schemaVersion: v1
 id: cuga-acp
 name: CUGA
 description: >-
-  General-purpose CUGA text agent for DAM ACP chat, connected tools, installed
-  skills, Slack channels, and scheduled tasks. The kit creates a disabled
-  example schedule and no automatic external posts.
-tagline: CUGA with ACP and DAM tools
+  General-purpose CUGA text agent for DAM chat, connected tools, installed
+  skills, Slack channels and scheduled tasks. Runs on DAM's base image: Pi is
+  the harness and hands every turn to CUGA. The kit creates a disabled example
+  schedule and no automatic external posts.
+tagline: CUGA on DAM's base image, with DAM tools
 category: productivity
 docsUrl: https://github.com/vinodmut/cuga-dam-starter-kit/blob/main/README.md
 
-image:
-  ref: docker.io/vinodmut/cuga-dam@sha256:79c388a9a01fb4693827fda8ba6c1d85eeeddf7f4ac2d9c813a461dd405c3da6
-  providers: [curve-bender]
-
-# The image sets its own MODEL_NAME (azure/gpt-5.6-sol, an IBM LiteLLM model),
-# and the image's value wins over the kit's env. CUGA reads each role's `model`
-# setting before MODEL_NAME, so set it per role to a model CurveBender serves:
-# its connection's own default.
-env:
-  - name: DYNACONF_AGENT__PLANNER__MODEL__MODEL
-    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
-  - name: DYNACONF_AGENT__CHAT__MODEL__MODEL
-    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
-  - name: DYNACONF_AGENT__FINAL_ANSWER__MODEL__MODEL
-    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
-  - name: DYNACONF_AGENT__CODE__MODEL__MODEL
-    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
-  - name: DYNACONF_AGENT__QA__MODEL__MODEL
-    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
-  - name: DYNACONF_AGENT__ACTION__MODEL__MODEL
-    value: rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
-  # CUGA posts to <OPENAI_BASE_URL>/chat/completions, and the CurveBender
-  # connection's OPENAI_BASE_URL has no /v1, but its gateway attaches the
-  # credential only on /v1 paths. Each role's base_url wins over the env.
-  - name: DYNACONF_AGENT__PLANNER__MODEL__BASE_URL
-    value: https://litellm.cb.ete.res.ibm.com/v1
-  - name: DYNACONF_AGENT__CHAT__MODEL__BASE_URL
-    value: https://litellm.cb.ete.res.ibm.com/v1
-  - name: DYNACONF_AGENT__FINAL_ANSWER__MODEL__BASE_URL
-    value: https://litellm.cb.ete.res.ibm.com/v1
-  - name: DYNACONF_AGENT__CODE__MODEL__BASE_URL
-    value: https://litellm.cb.ete.res.ibm.com/v1
-  - name: DYNACONF_AGENT__QA__MODEL__BASE_URL
-    value: https://litellm.cb.ete.res.ibm.com/v1
-  - name: DYNACONF_AGENT__ACTION__MODEL__BASE_URL
-    value: https://litellm.cb.ete.res.ibm.com/v1
-
-# The image sends a dummy OPENAI_API_KEY that names no connection, so let the
-# gateway attach the CurveBender credential to every request to its host. The
-# agent still never sees the credential, but anything running in it can make
-# CurveBender calls on the owner's account.
-requireConnectionAddress: false
+# No image of its own: the agent runs DAM's default template on the Pi harness.
+# The kit's Pi extension registers CUGA as a model, so Pi makes no model call;
+# CUGA's model calls go through DAM's model router.
+harnesses: [pi]
+providers: [curve-bender]
 
 seed:
   self: true
   into: work
 
+# Installs CUGA (from a pinned commit), the DAM integration and the Pi extension
+# into the home; see scripts/install.sh. A Kit Update does not re-run it.
+install:
+  command: bash scripts/install.sh
+
 connections:
   - accepts: [github, github-enterprise]
     required: false
-    note: Grant one only when this agent needs to read or write GitHub repositories.
+    note: >-
+      Grant one only when this agent needs to read or write GitHub
+      repositories, or to use CUGA's opt-in github_create_issue tool.
 
 channels:
   - type: slack
@@ -69,19 +40,34 @@ channels:
 schedules:
   - name: cuga-acp-weekly-self-check
     cron: "0 9 * * 1"
-    description: Optional weekly ACP and DAM tool check; creates no external posts.
+    description: Optional weekly CUGA and DAM tool check; creates no external posts.
     sessionMode: fresh
     enabled: false
     task: >-
-      Check that this CUGA agent can answer through ACP. Report the current time,
-      the DAM tool categories you can see, and the names of installed skills.
-      Do not write to an external service or create a new schedule. Put the
-      result only in this DAM session.
+      Check that this CUGA agent can answer. Report the current time, the DAM
+      tool categories you can see, and the names of installed skills. Do not
+      write to an external service or create a new schedule. Put the result
+      only in this DAM session.
 
 resources:
-  cpu: "1"
-  memory: 2Gi
-  note: Prior ten-session Slack/GitHub load testing passed at this size.
+  storage: 10Gi
+  note: >-
+    The install takes about 1 GB under ~/.local/share/cuga-dam. Each active
+    session runs its own CUGA process of about 650 MB, so give the agent
+    memory for the sessions you expect at once.
 
+# CUGA can browse and call APIs, so the kit keeps the open preset. The rules
+# below name what the install itself needs, so the kit still installs if the
+# owner tightens the preset to "trusted".
 egressPreset: all
-hibernationTimeoutMin: 60
+egressRules:
+  - host: github.com
+  - host: codeload.github.com
+  - host: objects.githubusercontent.com
+  - host: release-assets.githubusercontent.com
+  - host: releases.astral.sh
+  - host: pypi.org
+  - host: files.pythonhosted.org
+  - host: huggingface.co
+  - host: "*.hf.co"
+  - host: "*.huggingface.co"

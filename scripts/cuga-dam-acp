@@ -1,0 +1,67 @@
+#!/bin/sh
+# Start CUGA's ACP server for DAM. cuga-dam-relay runs this once per Pi session,
+# as a child of Pi, so it inherits the session's model-router environment.
+set -eu
+ROOT="${CUGA_DAM_ROOT:-$HOME/.local/share/cuga-dam}"
+
+# The owner's own settings (GitHub repository, a pinned model); install never overwrites it.
+owner_env="$HOME/.config/cuga-dam/env"
+if [ -f "$owner_env" ]; then
+  set -a # export what the file sets, so CUGA's Python sees it
+  # shellcheck source=/dev/null
+  . "$owner_env"
+  set +a
+fi
+
+# CUGA's DAM defaults. A value set by the kit, the agent or the owner file wins.
+: "${CUGA_FOLDER:=$HOME/work/.cuga}"
+: "${DYNACONF_POLICY__CUGA_FOLDER:=$CUGA_FOLDER}"
+: "${CUGA_DBS_DIR:=$CUGA_FOLDER/dbs}"
+: "${CUGA_LOGGING_DIR:=/tmp/cuga-logging}"
+: "${DYNACONF_SKILLS__ENABLED:=true}"
+: "${DYNACONF_SKILLS__ROOT:=agents}"
+: "${DYNACONF_ADVANCED_FEATURES__ENABLE_SHELL_TOOL:=true}"
+: "${DYNACONF_ADVANCED_FEATURES__ENABLE_FILESYSTEM_TOOLS:=true}"
+: "${DYNACONF_ADVANCED_FEATURES__SANDBOX_MODE:=local}"
+: "${DYNACONF_ADVANCED_FEATURES__CUGA_LITE_BIND_TOOLS_MODE:=all}"
+: "${DYNACONF_ADVANCED_FEATURES__CUGA_LITE_NL_AUTO_CONTINUE:=true}"
+: "${DYNACONF_ADVANCED_FEATURES__OPENSANDBOX_SANDBOX:=false}"
+export CUGA_FOLDER DYNACONF_POLICY__CUGA_FOLDER CUGA_DBS_DIR CUGA_LOGGING_DIR \
+  DYNACONF_SKILLS__ENABLED DYNACONF_SKILLS__ROOT \
+  DYNACONF_ADVANCED_FEATURES__ENABLE_SHELL_TOOL DYNACONF_ADVANCED_FEATURES__ENABLE_FILESYSTEM_TOOLS \
+  DYNACONF_ADVANCED_FEATURES__SANDBOX_MODE DYNACONF_ADVANCED_FEATURES__CUGA_LITE_BIND_TOOLS_MODE \
+  DYNACONF_ADVANCED_FEATURES__CUGA_LITE_NL_AUTO_CONTINUE DYNACONF_ADVANCED_FEATURES__OPENSANDBOX_SANDBOX
+
+# Model calls go through DAM's model router, which adds the provider's credential;
+# the key below is the router's placeholder, never a secret. The model is the one
+# DAM's chat picker chose (CUGA_DAM_MODEL, from the relay), else the platform's
+# preferred model for Pi.
+if [ -n "${PLATFORM_MODEL_ROUTER_URL:-}" ]; then
+  OPENAI_BASE_URL="${PLATFORM_MODEL_ROUTER_URL%/}/v1"
+  OPENAI_API_KEY="platform:conn:router"
+  MODEL_NAME="${CUGA_DAM_MODEL:-${PLATFORM_PREFERRED_MODEL:-cb/rits/deepseek-ai/DeepSeek-V4.1-Flash-1017}}"
+  export OPENAI_BASE_URL OPENAI_API_KEY MODEL_NAME
+elif [ "${CUGA_DAM_ALLOW_NO_ROUTER:-}" != 1 ] && [ "${1:-}" != --print-env ]; then
+  echo "cuga-dam-acp: CUGA needs DAM's model router; grant the agent a model provider that serves Pi" >&2
+  exit 78
+fi
+CUGA_DAM_SESSION_ID="${CUGA_DAM_SESSION_ID:-}"
+AGENT_SETTING_CONFIG="$ROOT/settings.dam.toml"
+FASTEMBED_CACHE_PATH="$ROOT/fastembed"
+HF_HUB_OFFLINE=1
+LITELLM_LOCAL_MODEL_COST_MAP=True
+PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}"
+export CUGA_DAM_SESSION_ID AGENT_SETTING_CONFIG FASTEMBED_CACHE_PATH HF_HUB_OFFLINE \
+  LITELLM_LOCAL_MODEL_COST_MAP PYTHONPATH
+
+if [ "${1:-}" = --print-env ]; then
+  for name in CUGA_FOLDER CUGA_DBS_DIR DYNACONF_SKILLS__ROOT AGENT_SETTING_CONFIG FASTEMBED_CACHE_PATH \
+    HF_HUB_OFFLINE PYTHONPATH OPENAI_BASE_URL OPENAI_API_KEY MODEL_NAME CUGA_DAM_SESSION_ID \
+    CUGA_DAM_GITHUB_REPOSITORY CUGA_DAM_GITHUB_API_URL; do
+    printf '%s=%s\n' "$name" "$(printenv "$name" || true)"
+  done
+  exit 0
+fi
+
+"$ROOT/venv/bin/python" -m cuga_dam.workspace
+exec "$ROOT/venv/bin/python" -m cuga_dam.entrypoint

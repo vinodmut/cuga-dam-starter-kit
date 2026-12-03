@@ -1,0 +1,8 @@
+#!/bin/sh
+# Chat with CUGA directly in a terminal (for example over dam ssh), without Pi.
+ROOT="${CUGA_DAM_ROOT:-$HOME/.local/share/cuga-dam}"
+export PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}"
+# Same environment as the ACP server, then the terminal console instead of ACP.
+eval "$("$ROOT/bin/cuga-dam-acp" --print-env | sed 's/^\([A-Z_]*\)=\(.*\)$/export \1='"'"'\2'"'"'/')"
+"$ROOT/venv/bin/python" -m cuga_dam.workspace
+exec "$ROOT/venv/bin/python" -m cuga_dam.terminal "$@"
