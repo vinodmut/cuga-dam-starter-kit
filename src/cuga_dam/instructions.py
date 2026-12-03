@@ -2,6 +2,41 @@
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
+ONBOARDING = "ONBOARDING.md"
+_ATTACHED = "The kit's ONBOARDING.md, attached"
+
+
+def kit_dir(env: dict[str, str] | None = None) -> Path:
+    env = os.environ if env is None else env
+    return Path(env.get("CUGA_DAM_KIT_DIR") or Path.home() / "work")
+
+
+def with_onboarding(message: str, env: dict[str, str] | None = None) -> str:
+    """Attach the kit's ONBOARDING.md to a message that asks for it.
+
+    DAM's first-session briefing ends with "follow ONBOARDING.md" in the kit's
+    checkout. CUGA's file tools see only its conversation's own workspace, so
+    without this it would reach for the shell, which needs an approval, and a
+    denied approval ends CUGA's turn. The model CUGA runs on is attached too,
+    since CUGA cannot see it otherwise.
+    """
+    if ONBOARDING not in message or _ATTACHED in message:
+        return message
+    env = os.environ if env is None else env
+    path = kit_dir(env) / ONBOARDING
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return message
+    model = env.get("MODEL_NAME") or "unknown"
+    return (
+        f"{message}\n\n---\n{_ATTACHED} ({path}), because your file tools cannot read the kit's "
+        f"checkout. You run on the model {model}.\n\n{text}"
+    )
+
 
 def slack_tool_instructions(names: set[str]) -> str:
     """Tell CUGA how DAM delivers Slack turns when those tools are granted."""

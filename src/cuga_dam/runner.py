@@ -11,7 +11,7 @@ from typing import Any, AsyncIterator
 
 from cuga.backend.server.acp.runner import StdioCugaRunner
 
-from .instructions import slack_tool_instructions
+from .instructions import slack_tool_instructions, with_onboarding
 from .mcp_tools import effective_mcp_servers, load_mcp_tools
 
 
@@ -124,6 +124,8 @@ class DamRunner(StdioCugaRunner):
 
         from .github import approved_issue_once
 
+        if approval is None:
+            message = with_onboarding(message)
         scope = approved_issue_once(approved_draft) if approved_draft is not None else nullcontext()
         with scope:
             async for event in super().run(message, context_id=context_id, approval=approval):
