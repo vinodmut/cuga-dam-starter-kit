@@ -2,7 +2,9 @@
 # Start CUGA's ACP server for DAM. cuga-dam-relay runs this once per Pi session,
 # as a child of Pi, so it inherits the session's model-router environment.
 set -eu
-ROOT="${CUGA_DAM_ROOT:-$HOME/.local/share/cuga-dam}"
+# The install root is two levels above this script's real path (<root>/bin/<tool>), never
+# $HOME: CUGA's shell runs commands with HOME set to the conversation workspace.
+ROOT="${CUGA_DAM_ROOT:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}"
 
 # The owner's own settings (GitHub repository, a pinned model); install never overwrites it.
 owner_env="$HOME/.config/cuga-dam/env"

@@ -1,6 +1,8 @@
 #!/bin/sh
 # Chat with CUGA directly in a terminal (for example over dam ssh), without Pi.
-ROOT="${CUGA_DAM_ROOT:-$HOME/.local/share/cuga-dam}"
+# The install root is two levels above this script's real path (<root>/bin/<tool>), never
+# $HOME: CUGA's shell runs commands with HOME set to the conversation workspace.
+ROOT="${CUGA_DAM_ROOT:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}"
 export PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}"
 # Same environment as the ACP server, then the terminal console instead of ACP.
 eval "$("$ROOT/bin/cuga-dam-acp" --print-env | sed 's/^\([A-Z_]*\)=\(.*\)$/export \1='"'"'\2'"'"'/')"

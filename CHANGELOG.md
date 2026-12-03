@@ -11,6 +11,7 @@ DAM's Kit Update session shows these entries for the versions it crosses and run
 - Dropped `resources.cpu`, `resources.memory` and `hibernationTimeoutMin`, which DAM's kit schema does not read; the kit now asks for 10Gi of storage.
 - CUGA's first session gets the kit's `ONBOARDING.md`, the checkout's commit and its model attached to DAM's briefing, because CUGA's file tools cannot see the checkout; onboarding then finishes with `mark_onboarding_complete` and no shell command.
 - `cuga-dam-acp --print-env` shows every `CUGA_*` and `DYNACONF_*` setting CUGA would start with, so setup scripts can check them.
+- The wrappers (`cuga-python`, `cuga-dam-relay`, `cuga-chat`, `cuga-dam-acp`) find the install from their own path, not `$HOME`, so they also work from CUGA's shell, which sets `HOME` to the conversation workspace.
 
 ### Upgrade
 

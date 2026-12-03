@@ -1,5 +1,7 @@
 #!/bin/sh
 # CUGA's Python, with the kit's cuga_dam package importable.
-ROOT="${CUGA_DAM_ROOT:-$HOME/.local/share/cuga-dam}"
+# The install root is two levels above this script's real path (<root>/bin/<tool>), never
+# $HOME: CUGA's shell runs commands with HOME set to the conversation workspace.
+ROOT="${CUGA_DAM_ROOT:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}"
 export PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}"
 exec "$ROOT/venv/bin/python" "$@"

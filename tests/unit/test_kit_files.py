@@ -239,3 +239,29 @@ def test_pi_extension_relays_through_the_installed_relay() -> None:
     assert "before_agent_start" in source and "agent_settled" in source
     assert ".local/share/cuga-dam/bin/cuga-dam-relay" in source
     assert 'selected?.provider === "platform"' in source
+
+
+def test_wrappers_find_their_install_from_their_own_path_not_home(tmp_path: Path) -> None:
+    # CUGA's shell runs commands with HOME set to the conversation workspace, so the
+    # wrappers on the harness PATH must not locate the install through $HOME.
+    root = tmp_path / "home" / ".local" / "share" / "cuga-dam"
+    (root / "bin").mkdir(parents=True)
+    (root / "venv" / "bin").mkdir(parents=True)
+    fake_python = root / "venv" / "bin" / "python"
+    fake_python.write_text('#!/bin/sh\necho "python $PYTHONPATH $*"\n', encoding="utf-8")
+    fake_python.chmod(0o755)
+    wrapper = root / "bin" / "cuga-python"
+    wrapper.write_text((ROOT / "scripts" / "cuga-python").read_text(encoding="utf-8"), encoding="utf-8")
+    wrapper.chmod(0o755)
+    on_path = tmp_path / "aube-bin"
+    on_path.mkdir()
+    (on_path / "cuga-python").symlink_to(wrapper)
+
+    workspace = tmp_path / "conversation-workspace"
+    workspace.mkdir()
+    env = {"PATH": os.environ["PATH"], "HOME": str(workspace)}
+    out = subprocess.run(
+        [str(on_path / "cuga-python"), "reqctl.py"], env=env, capture_output=True, text=True, check=True
+    ).stdout
+    real_root = root.resolve()
+    assert out.strip() == f"python {real_root}/lib reqctl.py"
