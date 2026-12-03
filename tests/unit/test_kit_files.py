@@ -112,10 +112,18 @@ def test_launcher_falls_back_to_the_preferred_model_and_keeps_set_values(tmp_pat
 def test_launcher_reads_the_owner_env_file(tmp_path: Path) -> None:
     owner = tmp_path / ".config" / "cuga-dam" / "env"
     owner.parent.mkdir(parents=True)
-    owner.write_text("CUGA_DAM_MODEL=cb/pinned\nCUGA_DAM_GITHUB_REPOSITORY=acme/tools\n", encoding="utf-8")
+    owner.write_text(
+        "CUGA_DAM_MODEL=cb/pinned\nCUGA_DAM_GITHUB_REPOSITORY=acme/tools\n"
+        "CUGA_LLM_HTTP_TIMEOUT=300\nDYNACONF_ADVANCED_FEATURES__CUGA_LITE_MAX_STEPS=150\n",
+        encoding="utf-8",
+    )
     env = _print_env(tmp_path, PLATFORM_MODEL_ROUTER_URL="http://router", CUGA_DAM_MODEL="cb/chosen")
     assert env["MODEL_NAME"] == "cb/pinned"
     assert env["CUGA_DAM_GITHUB_REPOSITORY"] == "acme/tools"
+    # Every CUGA setting the owner file sets is shown, so a setup script can check it.
+    assert env["CUGA_LLM_HTTP_TIMEOUT"] == "300"
+    assert env["DYNACONF_ADVANCED_FEATURES__CUGA_LITE_MAX_STEPS"] == "150"
+    assert env["DYNACONF_ADVANCED_FEATURES__ENABLE_SHELL_TOOL"] == "true"
 
 
 def test_launcher_refuses_to_start_without_the_router(tmp_path: Path) -> None:

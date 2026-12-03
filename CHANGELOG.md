@@ -9,6 +9,8 @@ DAM's Kit Update session shows these entries for the versions it crosses and run
 - CUGA reaches models through DAM's model router with the router's placeholder key, so the kit no longer turns off `requireConnectionAddress` or sets per-role model and URL variables.
 - The `github_create_issue` tool is opt-in (`CUGA_DAM_GITHUB_REPOSITORY` in `~/.config/cuga-dam/env`) and its host is configurable (`CUGA_DAM_GITHUB_API_URL`, default github.com).
 - Dropped `resources.cpu`, `resources.memory` and `hibernationTimeoutMin`, which DAM's kit schema does not read; the kit now asks for 10Gi of storage.
+- CUGA's first session gets the kit's `ONBOARDING.md`, the checkout's commit and its model attached to DAM's briefing, because CUGA's file tools cannot see the checkout; onboarding then finishes with `mark_onboarding_complete` and no shell command.
+- `cuga-dam-acp --print-env` shows every `CUGA_*` and `DYNACONF_*` setting CUGA would start with, so setup scripts can check them.
 
 ### Upgrade
 
