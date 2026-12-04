@@ -11,7 +11,7 @@ DAM session ─ACP→ Pi ─(kit's Pi extension)→ cuga-dam-relay ─ACP→ cug
 ```
 
 - **The Pi extension** (`pi/extensions/cuga-relay`) registers CUGA as a model, `cuga/relay`, and switches to it for each run, so Pi makes no model call of its own. After the run it restores the session's model, so DAM's model picker keeps working, and it tells CUGA which model was picked.
-- **The relay** (`cuga-dam-relay`, in `src/cuga_dam/relay.py`) starts CUGA's ACP server for the session and passes it the session's DAM tools from Pi's MCP config, the session-scoped `platform-outbound` server included. It maps each DAM session to a CUGA session in `~/work/.cuga/relay-sessions.sqlite3`, so a later turn, a restart or the next Slack message continues the same CUGA conversation.
+- **The relay** (`cuga-dam-relay`, in `src/cuga_dam/relay.py`) connects to the agent's warm CUGA server (`src/cuga_dam/server.py`, on a socket in `~/work/.cuga/run/`), starting it if none is running, and passes it the session's DAM tools from Pi's MCP config, the session-scoped `platform-outbound` server included. Pi closes a session's process soon after each turn; the server outlives it, so the next turn finds CUGA warm. It maps each DAM session to a CUGA session in `~/work/.cuga/relay-sessions.sqlite3`, so a later turn, a restart or the next Slack message continues the same CUGA conversation.
 - **CUGA** keeps its checkpoints and transcripts in `~/work/.cuga`. It calls models through DAM's model router, which adds the provider's credential; the agent only ever holds the router's placeholder key.
 - **Approvals.** When CUGA wants to run a shell command (or create a GitHub issue), the request reaches DAM as an approval that shows the exact code. **Approve it once**: in the CLI, `dam approval approve --once <id>`. A bare `approve` asks for a permanent rule, which this kind of request cannot take, so it counts as a denial.
 
@@ -65,7 +65,7 @@ CUGA's own settings (`CUGA_FOLDER`, `DYNACONF_*` features) have defaults in `cug
 
 ## Sizing
 
-Each active session runs its own CUGA process of about 650 MB, and its first turn spends about 10 seconds starting CUGA. Give the agent memory for the sessions you expect at once. The kit cannot set memory or CPU itself; only storage.
+One shared CUGA server (about 650 MB, plus a little per active session) serves every session. The first turn after the agent wakes starts it, about 10 seconds; later turns skip that. It exits after 30 idle minutes (`CUGA_DAM_SERVER_IDLE`, in seconds), after it has built 32 per-session agents (`CUGA_DAM_SERVER_MAX_AGENTS`, to recycle them) or when the agent hibernates, and a change of model, settings file or install starts a fresh one. Because it serves every session, its model calls are not booked to one DAM session. Set `CUGA_DAM_SHARED=0` in the settings file to run a CUGA per turn instead. The kit cannot set memory or CPU itself; only storage.
 
 ## Updates
 

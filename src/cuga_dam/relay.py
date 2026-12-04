@@ -33,12 +33,16 @@ import asyncio
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import fcntl
+import hashlib
 import itertools
 import json
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
+import time
 from typing import Any, Callable
 
 WORK_DIR = "/home/agent/work"
@@ -184,8 +188,7 @@ class CugaChild:
         self._stack = AsyncExitStack()
 
     async def start(self, env: dict[str, str]) -> None:
-        from acp import PROTOCOL_VERSION, spawn_agent_process
-        from acp.schema import ClientCapabilities, Implementation
+        from acp import spawn_agent_process
 
         child_env = dict(env)
         child_env["CUGA_DAM_SESSION_ID"] = self.pi_session
@@ -205,6 +208,12 @@ class CugaChild:
                 transport_kwargs={"shutdown_timeout": 5, "stderr": log},
             )
         )
+        await self._initialize()
+
+    async def _initialize(self) -> None:
+        from acp import PROTOCOL_VERSION
+        from acp.schema import ClientCapabilities, Implementation
+
         initialized = await self.connection.initialize(
             protocol_version=PROTOCOL_VERSION,
             client_capabilities=ClientCapabilities(),
@@ -237,6 +246,110 @@ class CugaChild:
         await self._stack.aclose()
 
 
+def owner_setting(name: str, path: Path | None = None) -> str | None:
+    """A NAME=value line from the owner settings file, read as text (the file is never run)."""
+    path = path or Path.home() / ".config" / "cuga-dam" / "env"
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    value = None
+    for line in lines:
+        key, sep, rest = line.strip().removeprefix("export ").partition("=")
+        if sep and key.strip() == name:
+            value = rest.split("#", 1)[0].strip().strip("'\"")
+    return value
+
+
+def shared_enabled(env: dict[str, str] | None = None) -> bool:
+    env = os.environ if env is None else env
+    value = env.get("CUGA_DAM_SHARED") or owner_setting("CUGA_DAM_SHARED")
+    return (value or "1") != "0"
+
+
+def shared_socket(env: dict[str, str], model: str | None) -> Path:
+    """The shared server's socket: one per model and settings, so a change starts a fresh one."""
+    digest = hashlib.sha256((model or "").encode())
+    for path in (Path.home() / ".config" / "cuga-dam" / "env", install_root(env) / "installed.json"):
+        try:
+            digest.update(b"\0" + path.read_bytes())
+        except OSError:
+            digest.update(b"\0-")
+    return cuga_folder(env) / "run" / f"acp-{digest.hexdigest()[:16]}.sock"
+
+
+class SharedCuga(CugaChild):
+    """A connection to the agent's warm CUGA server, started detached if none is running.
+
+    The server outlives this Pi process, so the next session's turn finds CUGA warm. It
+    serves every session, so it is started without a session id: its model calls are not
+    booked to one DAM session.
+    """
+
+    async def start(self, env: dict[str, str]) -> None:
+        import acp
+
+        path = shared_socket(env, self.model)
+        reader, writer = await self._connect_or_launch(env, path)
+        self._stack.callback(writer.close)
+        self.connection = acp.connect_to_agent(self.client, writer, reader)
+        self._stack.push_async_callback(self.connection.close)
+        await self._initialize()
+
+    @staticmethod
+    async def _connect(path: Path) -> tuple[asyncio.StreamReader, asyncio.StreamWriter] | None:
+        try:
+            return await asyncio.open_unix_connection(str(path), limit=16 * 1024 * 1024)
+        except (FileNotFoundError, ConnectionRefusedError):
+            return None
+
+    async def _connect_or_launch(
+        self, env: dict[str, str], path: Path
+    ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+        streams = await self._connect(path)
+        if streams is not None:
+            return streams
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lock = open(path.with_suffix(".lock"), "w")  # noqa: SIM115 - closed below
+        try:
+            # One relay starts the server; the others wait on the lock, then connect.
+            await asyncio.to_thread(fcntl.flock, lock, fcntl.LOCK_EX)
+            streams = await self._connect(path)
+            if streams is not None:
+                return streams
+            return await self._launch(env, path)
+        finally:
+            lock.close()
+
+    async def _launch(
+        self, env: dict[str, str], path: Path
+    ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+        server_env = dict(env)
+        server_env["CUGA_DAM_SESSION_ID"] = ""
+        if self.model:
+            server_env["CUGA_DAM_MODEL"] = self.model
+        log = open(cuga_folder(env) / "cuga-acp.log", "ab")  # noqa: SIM115 - the server keeps it
+        process = subprocess.Popen(
+            [*acp_command(env), "--listen", str(path)],
+            env=server_env,
+            cwd=WORK_DIR if Path(WORK_DIR).is_dir() else None,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
+        )
+        log.close()
+        deadline = time.monotonic() + float(env.get("CUGA_DAM_SERVER_START_TIMEOUT") or 120)
+        while time.monotonic() < deadline:
+            streams = await self._connect(path)
+            if streams is not None:
+                return streams
+            if process.poll() is not None:
+                raise RuntimeError(f"CUGA's shared server exited with code {process.returncode}")
+            await asyncio.sleep(0.2)
+        raise RuntimeError("CUGA's shared server did not start in time")
+
+
 class Relay:
     def __init__(
         self,
@@ -261,6 +374,14 @@ class Relay:
         if child is not None and (child.model != model or child.pi_session != pi_session):
             await child.close()
             child = self._child = None
+        if child is None and shared_enabled(self._env):
+            shared = SharedCuga(self.client, model, pi_session)
+            try:
+                await shared.start(self._env)
+                child = shared
+            except Exception as exc:  # fall back to a CUGA of this turn's own
+                print(f"cuga-dam-relay: shared CUGA unavailable ({_describe(exc)})", file=sys.stderr)
+                await shared.close()
         if child is None:
             child = CugaChild(self.client, model, pi_session)
             try:
@@ -268,7 +389,7 @@ class Relay:
             except BaseException:
                 await child.close()
                 raise
-            self._child = child
+        self._child = child
         return child
 
     async def _prompt(self, message: dict[str, Any]) -> None:
@@ -394,7 +515,7 @@ async def check() -> int:
     events: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory() as tmp:
         sessions = SessionMap(Path(tmp) / "check.sqlite3")
-        env = dict(os.environ, CUGA_DAM_ALLOW_NO_ROUTER="1")
+        env = dict(os.environ, CUGA_DAM_ALLOW_NO_ROUTER="1", CUGA_DAM_SHARED="0")
         relay = Relay(events.append, sessions, env=env, mcp_servers=lambda: [])
         child = await relay._ensure_child(None, "cuga-dam-relay-check")
         try:

@@ -12,6 +12,7 @@ DAM's Kit Update session shows these entries for the versions it crosses and run
 - CUGA's first session gets the kit's `ONBOARDING.md`, the checkout's commit and its model attached to DAM's briefing, because CUGA's file tools cannot see the checkout; onboarding then finishes with `mark_onboarding_complete` and no shell command.
 - `cuga-dam-acp --print-env` shows every `CUGA_*` and `DYNACONF_*` setting CUGA would start with, so setup scripts can check them.
 - The wrappers (`cuga-python`, `cuga-dam-relay`, `cuga-chat`, `cuga-dam-acp`) find the install from their own path, not `$HOME`, so they also work from CUGA's shell, which sets `HOME` to the conversation workspace.
+- One warm CUGA server per agent (`cuga_dam.server`, started by the first relay that needs it) serves every session, so a Slack or schedule turn no longer pays CUGA's start-up; `CUGA_DAM_SHARED=0` restores a CUGA per turn.
 
 ### Upgrade
 

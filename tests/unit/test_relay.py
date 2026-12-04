@@ -24,6 +24,7 @@ def _env(tmp_path: Path) -> dict[str, str]:
     env = dict(os.environ)
     env["CUGA_DAM_ACP"] = f"{sys.executable} {FIXTURE}"
     env["CUGA_FOLDER"] = str(tmp_path / ".cuga")
+    env["CUGA_DAM_SHARED"] = "0"  # a CUGA per relay here; tests/unit/test_shared_server.py covers sharing
     src = str(Path(__file__).parents[2] / "src")
     env["PYTHONPATH"] = os.pathsep.join(p for p in (src, env.get("PYTHONPATH")) if p)
     return env
@@ -78,9 +79,9 @@ async def test_prompt_streams_cugas_text_with_the_sessions_model_and_mcp_servers
     await relay.close()
 
     assert events.items[-1] == {"ev": "done", "turn": "t1", "stopReason": "end_turn"}
-    assert events.text("t1") == (
-        "first:echo[model=cb/test-model session=pi-1 servers=['platform-outbound']]: hello"
-    )
+    text = events.text("t1")
+    assert text.startswith("first:echo[model=cb/test-model session=pi-1 servers=['platform-outbound'] pid=")
+    assert text.endswith("]: hello")
 
 
 async def test_new_relay_loads_the_mapped_cuga_session_without_replaying_it(tmp_path: Path) -> None:

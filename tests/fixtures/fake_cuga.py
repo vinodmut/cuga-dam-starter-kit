@@ -45,7 +45,7 @@ class ScriptedRunner:
         yield AgentStreamEvent("agent_message", {"text": "first:"})
         yield AgentStreamEvent(
             "final_answer",
-            {"text": f"echo[model={model} session={session} servers={servers}]: {message}"},
+            {"text": f"echo[model={model} session={session} servers={servers} pid={os.getpid()}]: {message}"},
             final=True,
         )
 
@@ -54,4 +54,14 @@ class ScriptedRunner:
 
 
 if __name__ == "__main__":
+    import sys
+
+    if sys.argv[1:2] == ["--listen"] and os.environ.get("FAKE_CUGA_NO_LISTEN") == "1":
+        raise SystemExit(3)
+    if sys.argv[1:2] == ["--listen"]:
+        from pathlib import Path
+
+        from cuga_dam.server import serve
+
+        raise SystemExit(asyncio.run(serve(Path(sys.argv[2]), runner=ScriptedRunner())))
     raise SystemExit(main(runner=ScriptedRunner(), agent_factory=create_agent))

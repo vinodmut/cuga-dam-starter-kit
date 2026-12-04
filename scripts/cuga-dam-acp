@@ -69,4 +69,9 @@ if [ "${1:-}" = --print-env ]; then
 fi
 
 "$ROOT/venv/bin/python" -m cuga_dam.workspace
+# --listen <socket>: the agent's shared, warm CUGA server (cuga_dam.server), which every
+# session's relay connects to; otherwise one ACP server on stdin/stdout for one relay.
+if [ "${1:-}" = --listen ]; then
+  exec "$ROOT/venv/bin/python" -m cuga_dam.server "$2"
+fi
 exec "$ROOT/venv/bin/python" -m cuga_dam.entrypoint
